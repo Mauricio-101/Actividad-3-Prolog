@@ -1,0 +1,19 @@
+# Go
+*.exe
+*.test
+/vendor/
+
+# Archivos temporales
+.DS_Store
+Thumbs.db
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# Prolog
+*.qlf
+
+# Sistema
+.env
