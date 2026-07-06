@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistema Experto - Asignación de Proyectos</title>
+  <script src="https://cdn.jsdelivr.net/npm/tau-prolog@0.3.4/modules/core.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 980px; margin: 30px auto; padding: 0 16px; background: #f5f7fb; color: #222; }
+    h1 { text-align: center; }
+    .card { background: white; border-radius: 12px; padding: 18px; margin: 16px 0; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+    button, select { padding: 10px 12px; margin: 6px 4px; border-radius: 8px; border: 1px solid #ccc; }
+    button { cursor: pointer; background: #1f6feb; color: white; border: 0; }
+    pre { background: #111827; color: #e5e7eb; padding: 14px; border-radius: 10px; overflow-x: auto; min-height: 120px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  </style>
+</head>
+<body>
+  <h1>Sistema Experto con Tau-Prolog</h1>
+  <p>Control de proyectos de software asignados a programadores según su nivel.</p>
+
+  <div class="card">
+    <h2>Consultas rápidas</h2>
+    <button onclick="consultaDesarrolladores()">Listar desarrolladores</button>
+    <button onclick="consultaProyectos()">Listar proyectos</button>
+  </div>
+
+  <div class="card">
+    <h2>Verificar proyecto</h2>
+    <div class="row">
+      <label for="proyecto">Proyecto:</label>
+      <select id="proyecto">
+        <option value="proyecto_a">Proyecto A</option>
+        <option value="proyecto_b">Proyecto B</option>
+        <option value="proyecto_c">Proyecto C</option>
+        <option value="proyecto_d">Proyecto D</option>
+        <option value="proyecto_e">Proyecto E</option>
+        <option value="proyecto_f">Proyecto F</option>
+        <option value="proyecto_g">Proyecto G</option>
+        <option value="proyecto_h">Proyecto H</option>
+        <option value="proyecto_i">Proyecto I</option>
+        <option value="proyecto_j">Proyecto J</option>
+      </select>
+      <button onclick="consultaPersonalNecesario()">¿Hay personal necesario?</button>
+      <button onclick="consultaFaltantes()">¿Qué falta contratar?</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Resultado</h2>
+    <pre id="salida">Presiona un botón para consultar.</pre>
+  </div>
+
+  <script>
+    const programa = `
+      desarrollador(ana, junior).
+      desarrollador(luis, junior).
+      desarrollador(maria, junior).
+      desarrollador(carlos, avanzado).
+      desarrollador(sofia, avanzado).
+      desarrollador(jorge, avanzado).
+      desarrollador(paola, avanzado).
+      desarrollador(ricardo, senior).
+      desarrollador(elena, senior).
+      desarrollador(fernando, senior).
+
+      proyecto(proyecto_a, bajo).
+      proyecto(proyecto_b, medio).
+      proyecto(proyecto_c, alto).
+      proyecto(proyecto_d, muy_alto).
+      proyecto(proyecto_e, bajo).
+      proyecto(proyecto_f, medio).
+      proyecto(proyecto_g, alto).
+      proyecto(proyecto_h, muy_alto).
+      proyecto(proyecto_i, medio).
+      proyecto(proyecto_j, bajo).
+
+      requerimiento(bajo, 0, 1, 1).
+      requerimiento(medio, 1, 1, 0).
+      requerimiento(alto, 1, 1, 1).
+      requerimiento(muy_alto, 1, 2, 2).
+
+      contar([], 0).
+      contar([_|Resto], Total) :-
+        contar(Resto, Parcial),
+        Total is Parcial + 1.
+
+      cantidad_por_nivel(Nivel, Total) :-
+        findall(Dev, desarrollador(Dev, Nivel), Lista),
+        contar(Lista, Total).
+
+      personal_disponible(Senior, Avanzado, Junior) :-
+        cantidad_por_nivel(senior, Senior),
+        cantidad_por_nivel(avanzado, Avanzado),
+        cantidad_por_nivel(junior, Junior).
+
+      personal_necesario(Proyecto, Senior, Avanzado, Junior) :-
+        proyecto(Proyecto, Nivel),
+        requerimiento(Nivel, Senior, Avanzado, Junior).
+
+      tiene_personal(Proyecto) :-
+        personal_necesario(Proyecto, SeniorReq, AvanzadoReq, JuniorReq),
+        personal_disponible(SeniorDisp, AvanzadoDisp, JuniorDisp),
+        SeniorDisp >= SeniorReq,
+        AvanzadoDisp >= AvanzadoReq,
+        JuniorDisp >= JuniorReq.
+
+      falta_cantidad(Requerido, Disponible, 0) :-
+        Disponible >= Requerido.
+
+      falta_cantidad(Requerido, Disponible, Falta) :-
+        Disponible < Requerido,
+        Falta is Requerido - Disponible.
+
+      faltantes(Proyecto, FaltaSenior, FaltaAvanzado, FaltaJunior) :-
+        personal_necesario(Proyecto, SeniorReq, AvanzadoReq, JuniorReq),
+        personal_disponible(SeniorDisp, AvanzadoDisp, JuniorDisp),
+        falta_cantidad(SeniorReq, SeniorDisp, FaltaSenior),
+        falta_cantidad(AvanzadoReq, AvanzadoDisp, FaltaAvanzado),
+        falta_cantidad(JuniorReq, JuniorDisp, FaltaJunior).
+    `;
+
+    const session = pl.create(10000);
+
+    session.consult(programa, {
+      success: () => escribir('Base de conocimientos cargada correctamente.'),
+      error: err => escribir('Error al cargar Prolog: ' + err)
+    });
+
+    function escribir(texto) {
+      document.getElementById('salida').textContent = texto;
+    }
+
+    function ejecutar(query, callback) {
+      const resultados = [];
+
+      session.query(query, {
+        success: () => {
+          session.answers(answer => {
+            if (answer === false) {
+              callback(resultados);
+            } else {
+              resultados.push(session.format_answer(answer));
+            }
+          });
+        },
+        error: err => escribir('Error en consulta: ' + err)
+      });
+    }
+
+    function consultaDesarrolladores() {
+      ejecutar('desarrollador(Nombre, Nivel).', res => {
+        escribir('Desarrolladores:\n' + res.join('\n'));
+      });
+    }
+
+    function consultaProyectos() {
+      ejecutar('proyecto(Proyecto, Nivel).', res => {
+        escribir('Proyectos:\n' + res.join('\n'));
+      });
+    }
+
+    function consultaPersonalNecesario() {
+      const proyecto = document.getElementById('proyecto').value;
+
+      ejecutar(`tiene_personal(${proyecto}).`, res => {
+        const texto = res.length > 0
+          ? `Sí hay personal suficiente para ${proyecto}.`
+          : `No hay personal suficiente para ${proyecto}.`;
+
+        escribir(texto);
+      });
+    }
+
+    function consultaFaltantes() {
+      const proyecto = document.getElementById('proyecto').value;
+
+      ejecutar(`faltantes(${proyecto}, Senior, Avanzado, Junior).`, res => {
+        if (res.length === 0) {
+          escribir(`No se pudo calcular el personal faltante para ${proyecto}.`);
+          return;
+        }
+
+        escribir(`Personal faltante para ${proyecto}:\n` + res.join('\n'));
+      });
+    }
+  </script>
+</body>
+</html>
